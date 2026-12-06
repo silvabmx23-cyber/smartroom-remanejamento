@@ -139,6 +139,9 @@
 
       <button type="button" id="btnSave" class="btn">Publicar Alteração e Notificar</button>
       <div id="statusMsg" class="msg"></div>
+      <a id="btnWhatsAppManual" href="#" target="_blank" style="display: none; margin-top: 10px; background: #25D366; color: #020617; font-weight: bold; text-align: center; padding: 12px; border-radius: 8px; text-decoration: none; font-size: 14px;">
+      📲 Enviar Aviso no WhatsApp (Grupo / Alunos)
+    </a>
 
       <div class="secao">
         <h2>Remanejamentos Ativos no Momento</h2>
@@ -397,6 +400,20 @@
     }
 
     mostrarMensagem(statusMsg, 'Alteração publicada com sucesso' + avisoExtra, true);
+        const textoWhats = 
+      `📢 *REMANEJAMENTO DE SALA*\n\n` +
+      `📚 *Disciplina:* ${dados.disc} (${dados.sigla || ''})\n` +
+      `👨‍🏫 *Professor:* ${dados.prof || 'Não informado'}\n` +
+      `📍 *Sala Anterior:* ${dados.ant} ➔ *Nova Sala:* ${dados.nova}\n` +
+      `🏢 *Campus:* ${dados.campus}\n\n` +
+      `🔊 *Ouça o aviso da IA e confirme ciência:*\n${linkDiretoAluno}`;
+
+    const btnWhats = document.getElementById('btnWhatsAppManual');
+    if (btnWhats) {
+      btnWhats.href = "https://whatsapp.com" + "/send?text=" + encodeURIComponent(textoWhats);
+      btnWhats.style.display = 'block';
+    }
+
     ['hora', 'sigla', 'disc', 'prof', 'emailsDestino', 'ant', 'eTit', 'ePassos', 'nova'].forEach(id => {
       const el = document.getElementById(id);
       if (el) el.value = '';
