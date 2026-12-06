@@ -351,27 +351,51 @@
       btnSave.disabled = true;
       btnSave.textContent = 'Publicando...';
 
-      try {
-        await push(ref(db, 'remanejamentos'), dados);
+        try {
+    // 1. Salva no Firebase e guarda o ID único do remanejamento
+    const novoAvisoRef = await push(ref(db, 'remanejamentos'), dados);
+    const linkDiretoAluno = `https://github.io{novoAvisoRef.key}`;
 
-        let avisoExtra = '';
-                if (emailsTexto && window.emailjs) {
-          const listaEmails = emailsTexto.split(/[\s,;]+/).map(e => e.trim()).filter(Boolean);
-          for (const dest of listaEmails) {
-            await emailjs.send(EMAILJS_SERVICE_ID, EMAILJS_TEMPLATE_ID, {
-              to_email: dest,
-              campus: dados.campus,
-              disciplina: dados.disc,
-              professor: dados.prof || 'Não informado',
-              horario: dados.hora || 'Agora',
-              sala_anterior: dados.ant,
-              nova_sala: dados.nova,
-              motivo: dados.motivo,
-              link_painel: "https://github.io"
-            });
-          }
-          avisoExtra = ` e e-mail enviado para ${listaEmails.length} destinatário(s)!`;
-        }
+    // 2. Pega os e-mails digitados na tela (se houver)
+    let listaEmails = emailsTexto 
+      ? emailsTexto.split(/[\s,;]+/).map(e => e.trim()).filter(Boolean) 
+      : [];
+
+    // 3. Busca automaticamente os e-mails (pessoal + institucional) da turma cadastrada
+    const siglaTurma = (dados.sigla || '').trim().toUpperCase();
+    if (siglaTurma) {
+      const snapTurma = await get(ref(db, `turmas/${siglaTurma}/alunos`));
+      if (snapTurma.exists()) {
+        const alunosTurma = Object.values(snapTurma.val());
+        alunosTurma.forEach(aluno => {
+          if (aluno.emailPessoal) listaEmails.push(aluno.emailPessoal.trim());
+          if (aluno.emailInstitucional) listaEmails.push(aluno.emailInstitucional.trim());
+        });
+      }
+    }
+
+    // Remove e-mails repetidos
+    listaEmails = [...new Set(listaEmails)];
+
+    // 4. Dispara o EmailJS para todos os alunos da turma
+    let avisoExtra = '';
+    if (listaEmails.length > 0 && window.emailjs) {
+      for (const dest of listaEmails) {
+        await emailjs.send(EMAILJS_SERVICE_ID, EMAILJS_TEMPLATE_ID, {
+          to_email: dest,
+          campus: dados.campus,
+          disciplina: dados.disc,
+          professor: dados.prof || 'Não informado',
+          horario: dados.hora || 'Agora',
+          sala_anterior: dados.ant,
+          nova_sala: dados.nova,
+          motivo: dados.motivo,
+          link_painel: linkDiretoAluno
+        });
+      }
+      avisoExtra = ` e e-mail enviado para ${listaEmails.length} destinatário(s)!`;
+    }
+
 
         mostrarMensagem(statusMsg, 'Alteração publicada com sucesso' + avisoExtra, true);
         ['hora', 'sigla', 'disc', 'prof', 'emailsDestino', 'ant', 'eTit', 'ePassos', 'nova'].forEach(id => {
