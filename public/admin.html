@@ -183,6 +183,54 @@
 
         <ul id="lista-salas" class="lista"></ul>
       </div>
+      <!-- SEÇÃO DE CADASTRO / IMPORTAÇÃO DE TURMAS E ALUNOS (APOIO) -->
+<div style="margin-top: 30px; background: #0f172a; border: 1px solid #1e293b; border-radius: 12px; padding: 20px;">
+  <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
+    <div>
+      <h3 style="color: #10b981; margin: 0; font-size: 16px;">👥 Cadastro de Turmas e Contatos (Apoio)</h3>
+      <p style="color: #94a3b8; font-size: 12px; margin: 4px 0 0 0;">
+        Cadastre ou cole a lista da planilha para disparo automático de WhatsApp e E-mail.
+      </p>
+    </div>
+  </div>
+
+  <!-- Sigla da Turma -->
+  <div style="margin-bottom: 12px;">
+    <label style="display: block; color: #cbd5e1; font-size: 11px; font-weight: bold; margin-bottom: 5px;">
+      SIGLA DA TURMA (IGUAL À USADA NO REMANEJAMENTO)
+    </label>
+    <input type="text" id="cadSiglaTurma" placeholder="Ex: ADS-4N ou FONO3N1" 
+      style="width: 100%; padding: 10px; background: #020617; border: 1px solid #334155; border-radius: 8px; color: #fff; text-transform: uppercase;">
+  </div>
+
+  <!-- Área de Importação Rápida (Copiar e Colar do Excel) -->
+  <div style="margin-bottom: 12px;">
+    <label style="display: block; color: #cbd5e1; font-size: 11px; font-weight: bold; margin-bottom: 5px;">
+      COLAR LISTA DE ALUNOS (UM POR LINHA: NOME ; WHATSAPP ; E-MAIL PESSOAL ; E-MAIL INSTITUCIONAL)
+    </label>
+    <textarea id="cadListaAlunos" rows="5" 
+      placeholder="João Silva; 85999998888; joao@gmail.com; joao@aluno.unifametro.edu.br&#10;Maria Souza; 85988887777; maria@hotmail.com; maria@aluno.unifametro.edu.br"
+      style="width: 100%; padding: 10px; background: #020617; border: 1px solid #334155; border-radius: 8px; color: #fff; font-family: monospace; font-size: 12px;"></textarea>
+    <small style="color: #64748b; font-size: 11px;">
+      💡 Dica: Pode copiar as 4 colunas direto do Excel ou separar por ponto e vírgula (;). O sistema formata o 55 do WhatsApp sozinho.
+    </small>
+  </div>
+
+  <!-- Botões de Ação -->
+  <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+    <button type="button" id="btnSalvarTurma" 
+      style="flex: 1; background: #10b981; color: #020617; font-weight: bold; border: none; padding: 12px; border-radius: 8px; cursor: pointer;">
+      💾 Salvar / Atualizar Alunos da Turma
+    </button>
+    <button type="button" id="btnBuscarTurma" 
+      style="background: #1e293b; color: #e2e8f0; border: 1px solid #334155; padding: 12px 16px; border-radius: 8px; cursor: pointer;">
+      🔍 Carregar Turma Existente
+    </button>
+  </div>
+
+  <div id="statusCadastroTurma" style="margin-top: 10px; font-size: 13px; color: #10b981;"></div>
+</div>
+
     </div>
   </div>
     <script>
@@ -195,7 +243,7 @@
     const cdn = "https://www.gstatic.com" + "/firebasejs/10.12.2/";
     const { initializeApp } = await import(cdn + "firebase-app.js");
     const { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut } = await import(cdn + "firebase-auth.js");
-    const { getDatabase, ref, push, onValue, remove } = await import(cdn + "firebase-database.js");
+    const { getDatabase, ref, push, onValue, remove, set, get } = await import(cdn + "firebase-database.js");
 
     const EMAILJS_PUBLIC_KEY = "z_e7XUJmQyIudWtwB";
     const EMAILJS_SERVICE_ID = "service_6sa8w0i";
@@ -422,6 +470,89 @@
         });
       });
     }
+    const btnSalvarTurma = document.getElementById('btnSalvarTurma');
+const btnBuscarTurma = document.getElementById('btnBuscarTurma');
+const statusCadastroTurma = document.getElementById('statusCadastroTurma');
+
+function formatarWhatsApp(numero) {
+  let limpo = (numero || '').replace(/\D/g, '');
+  if (!limpo) return '';
+  if (limpo.length === 10 || limpo.length === 11) {
+    limpo = '55' + limpo;
+  }
+  return limpo;
+}
+
+btnSalvarTurma.onclick = async () => {
+  const sigla = document.getElementById('cadSiglaTurma').value.trim().toUpperCase();
+  const textoBruto = document.getElementById('cadListaAlunos').value.trim();
+
+  if (!sigla || !textoBruto) {
+    statusCadastroTurma.style.color = '#ef4444';
+    statusCadastroTurma.textContent = '⚠️ Preencha a sigla da turma e cole pelo menos um aluno.';
+    return;
+  }
+
+  btnSalvarTurma.disabled = true;
+  btnSalvarTurma.textContent = 'Salvando...';
+
+  try {
+    const linhas = textoBruto.split('\n').filter(l => l.trim() !== '');
+    const alunosObj = {};
+
+    linhas.forEach((linha, index) => {
+      const colunas = linha.split(/[;\t,]+/).map(c => c.trim());
+      alunosObj[`aluno_${index + 1}`] = {
+        nome: colunas[0] || `Aluno ${index + 1}`,
+        whatsapp: formatarWhatsApp(colunas[1]),
+        emailPessoal: colunas[2] || '',
+        emailInstitucional: colunas[3] || ''
+      };
+    });
+
+    await set(ref(db, `turmas/${sigla}`), {
+      atualizadoEm: new Date().toISOString(),
+      totalAlunos: Object.keys(alunosObj).length,
+      alunos: alunosObj
+    });
+
+    statusCadastroTurma.style.color = '#10b981';
+    statusCadastroTurma.textContent = `✅ Turma ${sigla} salva com ${Object.keys(alunosObj).length} aluno(s)!`;
+  } catch (erro) {
+    statusCadastroTurma.style.color = '#ef4444';
+    statusCadastroTurma.textContent = '❌ Erro ao salvar: ' + erro.message;
+  } finally {
+    btnSalvarTurma.disabled = false;
+    btnSalvarTurma.textContent = '💾 Salvar / Atualizar Alunos da Turma';
+  }
+};
+
+btnBuscarTurma.onclick = async () => {
+  const sigla = document.getElementById('cadSiglaTurma').value.trim().toUpperCase();
+  if (!sigla) {
+    statusCadastroTurma.style.color = '#ef4444';
+    statusCadastroTurma.textContent = '⚠️ Digite a sigla da turma que deseja carregar.';
+    return;
+  }
+
+  const snap = await get(ref(db, `turmas/${sigla}/alunos`));
+  if (!snap.exists()) {
+    statusCadastroTurma.style.color = '#f59e0b';
+    statusCadastroTurma.textContent = `ℹ️ Nenhuma lista encontrada para ${sigla}. Você pode cadastrar agora.`;
+    return;
+  }
+
+  const alunos = Object.values(snap.val());
+  const linhasFormatadas = alunos.map(a => 
+    `${a.nome}; ${a.whatsapp}; ${a.emailPessoal}; ${a.emailInstitucional}`
+  ).join('\n');
+
+  document.getElementById('cadListaAlunos').value = linhasFormatadas;
+  statusCadastroTurma.style.color = '#10b981';
+  statusCadastroTurma.textContent = `📂 ${alunos.length} aluno(s) carregados da turma ${sigla}.`;
+};
+
   </script>
 </body>
 </html>
+
