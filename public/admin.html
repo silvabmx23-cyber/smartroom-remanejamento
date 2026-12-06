@@ -354,7 +354,7 @@
         try {
     // 1. Salva no Firebase e guarda o ID único do remanejamento
     const novoAvisoRef = await push(ref(db, 'remanejamentos'), dados);
-    const linkDiretoAluno = `https://github.io{novoAvisoRef.key}`;
+    const linkDiretoAluno = new URL('alunos.html?id=' + novoAvisoRef.key, window.location.href).href;
 
     // 2. Pega os e-mails digitados na tela (se houver)
     let listaEmails = emailsTexto 
