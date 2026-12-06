@@ -223,6 +223,16 @@
         osc.stop(ctx.currentTime + 0.45);
       } catch (e) {}
     }
+    function falarAvisoIA(prof, disc, novaSala) {
+  if (!('speechSynthesis' in window)) return;
+  window.speechSynthesis.cancel();
+  const frase = `Atenção alunos, o professor ${prof || 'da disciplina'} de ${disc} remanejou a sala para ${novaSala}.`;
+  const fala = new SpeechSynthesisUtterance(frase);
+  fala.lang = 'pt-BR';
+  fala.rate = 1.05;
+  window.speechSynthesis.speak(fala);
+}
+window.falarAvisoIA = falarAvisoIA;
 
     function atualizarStatusBotaoNotif() {
       if ("Notification" in window && Notification.permission === "granted") {
@@ -351,12 +361,16 @@
             </div>
           </div>
           <div class="motivo-box"><strong>Motivo:</strong> ${item.motivo || 'Ajuste operacional'}</div>
-          <div class="card-actions">
-            <button type="button" class="btn btn-primary" ${jaConfirmou ? 'disabled' : ''} id="btn-conf-${id}">
-              ${jaConfirmou ? `✅ Ciência Confirmada (${totalConf})` : `Confirmar Ciência (${totalConf})`}
-            </button>
-            ${item.ePassos ? `<button type="button" class="btn btn-secondary" id="btn-mapa-${id}">🗺️ Como Chegar</button>` : ''}
-          </div>
+          <div class="card-actions" style="flex-wrap: wrap; gap: 8px;">
+          <button type="button" class="btn btn-primary" ${jaConfirmou ? 'disabled' : ''} id="btn-conf-${id}">
+            ${jaConfirmou ? '✅ Ciência Confirmada' : 'Confirmar Ciência'} (${totalConf})
+          </button>
+          <button type="button" class="btn btn-secondary" onclick="falarAvisoIA('${(item.prof || '').replace(/'/g, '')}', '${(item.disc || '').replace(/'/g, '')}', '${(item.nova || '').replace(/'/g, '')}')">
+            🔊 Ouvir Aviso (IA)
+          </button>
+          ${item.oPassos ? `<button type="button" class="btn btn-secondary" id="btn-mapa-${id}">🗺️ Como Chegar</button>` : ''}
+        </div>
+
         `;
         listaEl.appendChild(card);
 
