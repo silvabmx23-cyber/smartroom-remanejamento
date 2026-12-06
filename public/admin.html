@@ -391,18 +391,17 @@
           nova_sala: dados.nova,
           motivo: dados.motivo,
           link_painel: linkDiretoAluno
-        });
+        }, EMAILJS_PUBLIC_KEY);
       }
       avisoExtra = ` e e-mail enviado para ${listaEmails.length} destinatário(s)!`;
     }
 
-
-        mostrarMensagem(statusMsg, 'Alteração publicada com sucesso' + avisoExtra, true);
-        ['hora', 'sigla', 'disc', 'prof', 'emailsDestino', 'ant', 'eTit', 'ePassos', 'nova'].forEach(id => {
-          const el = document.getElementById(id);
-          if (el) el.value = '';
-        });
-      } catch (err) {
+    mostrarMensagem(statusMsg, 'Alteração publicada com sucesso' + avisoExtra, true);
+    ['hora', 'sigla', 'disc', 'prof', 'emailsDestino', 'ant', 'eTit', 'ePassos', 'nova'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.value = '';
+    });
+  } catch (err) {
         console.error(err);
         mostrarMensagem(statusMsg, 'Erro ao publicar: ' + (err.text || err.message || String(err)), false);
       } finally {
